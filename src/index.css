@@ -1,0 +1,139 @@
+@import "tailwindcss";
+
+@theme {
+  --color-glass: rgba(255, 255, 255, 0.06);
+  --color-glass-border: rgba(255, 255, 255, 0.1);
+  --color-glass-hover: rgba(255, 255, 255, 0.1);
+  --color-glass-active: rgba(255, 255, 255, 0.15);
+  --color-surface: #0d1117;
+  --color-surface-raised: #161b22;
+  --color-accent: #a78bfa;
+  --color-accent-soft: rgba(167, 139, 250, 0.15);
+  --color-accent-glow: rgba(167, 139, 250, 0.3);
+  --color-text-primary: #f0f0f5;
+  --color-text-secondary: rgba(240, 240, 245, 0.6);
+  --color-text-tertiary: rgba(240, 240, 245, 0.35);
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+  --font-display: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", "Fira Code", monospace;
+}
+
+@layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+  html {
+    background: #060a12;
+    color-scheme: dark;
+  }
+  body {
+    font-family: var(--font-display);
+    background: linear-gradient(135deg, #060a12 0%, #0d1020 40%, #0a0e1a 100%);
+    color: var(--color-text-primary);
+    min-height: 100dvh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+  }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+}
+
+@layer components {
+  .glass {
+    background: var(--color-glass);
+    backdrop-filter: blur(20px) saturate(1.2);
+    -webkit-backdrop-filter: blur(20px) saturate(1.2);
+    border: 1px solid var(--color-glass-border);
+    box-shadow: 0 0 0 0.5px rgba(255,255,255,0.05) inset, 0 8px 32px rgba(0,0,0,0.3);
+  }
+  .glass-strong {
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(40px) saturate(1.4);
+    -webkit-backdrop-filter: blur(40px) saturate(1.4);
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 0 0 0.5px rgba(255,255,255,0.08) inset, 0 12px 40px rgba(0,0,0,0.4);
+  }
+  .glass-button {
+    background: rgba(255, 255, 255, 0.07);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,0.1);
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    cursor: pointer;
+    color: var(--color-text-primary);
+  }
+  .glass-button:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255,255,255,0.18);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+  }
+  .glass-button:active {
+    transform: translateY(0);
+    background: rgba(255, 255, 255, 0.15);
+  }
+  .accent-button {
+    background: linear-gradient(135deg, rgba(167,139,250,0.25), rgba(139,92,246,0.2));
+    border: 1px solid rgba(167,139,250,0.3);
+    color: #c4b5fd;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    cursor: pointer;
+  }
+  .accent-button:hover {
+    background: linear-gradient(135deg, rgba(167,139,250,0.35), rgba(139,92,246,0.3));
+    border-color: rgba(167,139,250,0.5);
+    box-shadow: 0 0 24px rgba(167,139,250,0.15);
+    transform: translateY(-1px);
+  }
+  .accent-button:active { transform: translateY(0); }
+
+  .timer-ring {
+    position: relative;
+    border-radius: 9999px;
+    padding: 4px;
+    background: conic-gradient(from 0deg, rgba(167,139,250,0.02), rgba(167,139,250,0.1) 25%, rgba(139,92,246,0.18) 50%, rgba(167,139,250,0.1) 75%, rgba(167,139,250,0.02));
+  }
+  .timer-ring::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: 9999px;
+    background: conic-gradient(from 180deg, transparent, rgba(167,139,250,0.3) 25%, rgba(196,181,253,0.15) 50%, rgba(167,139,250,0.3) 75%, transparent);
+    mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+    animation: ring-rotate 8s linear infinite;
+  }
+  .timer-ring.focusing::before {
+    background: conic-gradient(from 180deg, transparent, rgba(167,139,250,0.5) 25%, rgba(196,181,253,0.3) 50%, rgba(167,139,250,0.5) 75%, transparent);
+    animation: ring-rotate 4s linear infinite;
+  }
+  .timer-ring.on-break::before {
+    background: conic-gradient(from 180deg, transparent, rgba(52,211,153,0.4) 25%, rgba(110,231,183,0.2) 50%, rgba(52,211,153,0.4) 75%, transparent);
+    animation: ring-rotate 6s linear infinite;
+  }
+
+  @keyframes ring-rotate { to { transform: rotate(360deg); } }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+  @keyframes pulse-soft { 0%,100%{opacity:0.35} 50%{opacity:0.6} }
+  @keyframes slide-up { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes fade-in { from{opacity:0} to{opacity:1} }
+  @keyframes scale-in { from{opacity:0;transform:scale(0.95)} to{opacity:1;transform:scale(1)} }
+
+  .animate-slide-up { animation: slide-up 0.4s cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-fade-in { animation: fade-in 0.3s ease both; }
+  .animate-scale-in { animation: scale-in 0.3s cubic-bezier(0.16,1,0.3,1) both; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
