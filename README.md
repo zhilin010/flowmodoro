@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Flowmodoro
 
 A calm, premium deep-work timer. Work until a natural stopping point, then take a break proportional to your focus time.
@@ -43,3 +44,6 @@ React + TypeScript, Vite, Tailwind CSS v4, Recharts, Lucide icons, Web Audio API
 `breakDuration = focusDuration / 5`
 
 Implemented in `src/utils/timer.ts`.
+=======
+# flowmodoro
+>>>>>>> 891c16b1abad8fb358ce8e1eb4ab15fd95693669
