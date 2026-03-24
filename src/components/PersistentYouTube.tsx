@@ -9,7 +9,7 @@ function loadYTApi(): Promise<void> {
   return new Promise((resolve) => {
     if (apiReady) { resolve(); return; }
     apiReadyCallbacks.push(resolve);
-    if (apiLoaded) return; // Already loading
+    if (apiLoaded) return;
     apiLoaded = true;
 
     const prev = window.onYouTubeIframeAPIReady;
@@ -26,12 +26,6 @@ function loadYTApi(): Promise<void> {
   });
 }
 
-/**
- * Extracts videoId and listId from our embed URL format.
- * Formats:
- *   https://www.youtube.com/embed/VIDEO_ID?...&list=LIST_ID&...
- *   https://www.youtube.com/embed/videoseries?list=LIST_ID&...
- */
 function parseEmbedUrl(url: string): { videoId?: string; listId?: string } {
   try {
     const u = new URL(url);
@@ -46,21 +40,65 @@ function parseEmbedUrl(url: string): { videoId?: string; listId?: string } {
 }
 
 export default function PersistentYouTube() {
-  const { audio, registerYtPlayer, markYtReady } = useAudio();
+  const { audio, registerYtPlayer, markYtReady, syncYtPlaying } = useAudio();
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YT.Player | null>(null);
   const currentUrlRef = useRef<string | null>(null);
+  const watchdogRef = useRef<number | null>(null);
+  const userPausedRef = useRef(false);
+
+  // Use refs for volume/muted so createPlayer doesn't re-run on slider changes
+  const volumeRef = useRef(audio.volume);
+  const mutedRef = useRef(audio.muted);
+  useEffect(() => { volumeRef.current = audio.volume; }, [audio.volume]);
+  useEffect(() => { mutedRef.current = audio.muted; }, [audio.muted]);
+
+  // Track user-initiated pauses so the watchdog doesn't fight the user
+  const ytPlayingRef = useRef(audio.ytPlaying);
+  useEffect(() => {
+    ytPlayingRef.current = audio.ytPlaying;
+    userPausedRef.current = !audio.ytPlaying && audio.ytReady;
+  }, [audio.ytPlaying, audio.ytReady]);
+
+  const stopWatchdog = useCallback(() => {
+    if (watchdogRef.current) {
+      clearInterval(watchdogRef.current);
+      watchdogRef.current = null;
+    }
+  }, []);
+
+  const startWatchdog = useCallback(() => {
+    stopWatchdog();
+    watchdogRef.current = window.setInterval(() => {
+      if (!playerRef.current || userPausedRef.current) return;
+      try {
+        const state = playerRef.current.getPlayerState();
+        // State -1 (unstarted), 0 (ended), 2 (paused unexpectedly)
+        // If the user didn't pause but the player stopped, resume it
+        if (state === 2 || state === -1) {
+          console.log('[Flowmodoro] YouTube watchdog: resuming playback (state:', state, ')');
+          playerRef.current.playVideo();
+        } else if (state === 0) {
+          // Ended — for playlists this shouldn't happen, but for single videos replay
+          playerRef.current.playVideo();
+        }
+        // Sync actual state → React state
+        const isPlaying = state === 1 || state === 3; // playing or buffering
+        syncYtPlaying(isPlaying);
+      } catch {}
+    }, 5000);
+  }, [stopWatchdog, syncYtPlaying]);
 
   const createPlayer = useCallback((embedUrl: string) => {
     if (!containerRef.current) return;
 
-    // Destroy previous player
+    // Destroy previous
     if (playerRef.current) {
       try { playerRef.current.destroy(); } catch {}
       playerRef.current = null;
     }
+    stopWatchdog();
 
-    // Clear container
     containerRef.current.innerHTML = '';
     const div = document.createElement('div');
     div.id = 'yt-persistent-player';
@@ -75,52 +113,72 @@ export default function PersistentYouTube() {
       controls: 0,
       modestbranding: 1,
       rel: 0,
+      playsinline: 1,
     };
-    if (listId) playerVars.list = listId;
-    if (listId) playerVars.listType = 'playlist';
+    if (listId) {
+      playerVars.list = listId;
+      playerVars.listType = 'playlist';
+      // Loop playlists
+      playerVars.loop = 1;
+    }
+
+    userPausedRef.current = false;
 
     const player = new window.YT.Player('yt-persistent-player', {
-      width: 320,
-      height: 180,
+      width: 160,
+      height: 90,
       videoId: videoId || '',
       playerVars,
       events: {
         onReady: () => {
           registerYtPlayer(player);
           markYtReady();
-          // Set volume from audio state
           try {
-            player.setVolume(audio.volume * 100);
-            if (audio.muted) player.mute();
+            player.setVolume(volumeRef.current * 100);
+            if (mutedRef.current) player.mute();
             player.playVideo();
           } catch {}
+          // Start watchdog after player is ready
+          startWatchdog();
         },
         onStateChange: (event: YT.OnStateChangeEvent) => {
-          // YT.PlayerState: -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
-          if (event.data === 1) {
-            // Playing - sync state
+          const state = event.data;
+          if (state === 1) {
+            // Playing
+            syncYtPlaying(true);
+            userPausedRef.current = false;
+          } else if (state === 2) {
+            // Paused
+            syncYtPlaying(false);
+          } else if (state === 0) {
+            // Ended — try to replay (single video) or next in playlist
+            syncYtPlaying(false);
+            try { player.playVideo(); } catch {}
           }
+        },
+        onError: () => {
+          // On error, try to skip to next video in playlist
+          try { player.nextVideo(); } catch {}
         },
       },
     });
 
     playerRef.current = player;
     currentUrlRef.current = embedUrl;
-  }, [registerYtPlayer, markYtReady, audio.volume, audio.muted]);
+  }, [registerYtPlayer, markYtReady, startWatchdog, stopWatchdog, syncYtPlaying]);
 
   // When ytEmbedUrl changes, create or destroy player
   useEffect(() => {
     if (!audio.ytEmbedUrl) {
-      // Destroy player
       if (playerRef.current) {
         try { playerRef.current.destroy(); } catch {}
         playerRef.current = null;
       }
       currentUrlRef.current = null;
+      stopWatchdog();
       return;
     }
 
-    // Only recreate if URL actually changed
     if (audio.ytEmbedUrl === currentUrlRef.current) return;
 
     loadYTApi().then(() => {
@@ -128,16 +186,17 @@ export default function PersistentYouTube() {
         createPlayer(audio.ytEmbedUrl);
       }
     });
-  }, [audio.ytEmbedUrl, createPlayer]);
+  }, [audio.ytEmbedUrl, createPlayer, stopWatchdog]);
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      stopWatchdog();
       if (playerRef.current) {
         try { playerRef.current.destroy(); } catch {}
       }
     };
-  }, []);
+  }, [stopWatchdog]);
 
   if (!audio.ytEmbedUrl) return null;
 
@@ -146,13 +205,16 @@ export default function PersistentYouTube() {
       ref={containerRef}
       style={{
         position: 'fixed',
-        width: 1,
-        height: 1,
-        bottom: 0,
-        right: 0,
+        // Position off-screen but keep it rendered (NOT opacity:0 which causes throttling)
+        // The iframe needs to be "visible" to the browser to avoid media suspension
+        bottom: -200,
+        right: -200,
+        width: 160,
+        height: 90,
         overflow: 'hidden',
-        opacity: 0,
         pointerEvents: 'none',
+        // Don't use opacity:0 — browsers throttle invisible media
+        // Instead we just position it off-screen
       }}
       aria-hidden="true"
     />

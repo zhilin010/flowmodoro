@@ -29,6 +29,7 @@ interface AudioContextValue {
   ytToggle: () => void;
   registerYtPlayer: (player: YT.Player) => void;
   markYtReady: () => void;
+  syncYtPlaying: (playing: boolean) => void;
 }
 
 // Extend window for YT API
@@ -227,13 +228,17 @@ export function AudioProvider({ children, initialVolume }: {
     }
   }, [destroyNodes]);
 
+  const syncYtPlaying = useCallback((playing: boolean) => {
+    setAudio(prev => (prev.ytPlaying !== playing ? { ...prev, ytPlaying: playing } : prev));
+  }, []);
+
   // Cleanup
   useEffect(() => () => destroyNodes(), [destroyNodes]);
 
   return (
     <AudioCtx.Provider value={{
       audio, playAmbient, stopAmbient, setVolume, toggleMute,
-      setYtEmbed, ytPlay, ytPause, ytToggle, registerYtPlayer, markYtReady,
+      setYtEmbed, ytPlay, ytPause, ytToggle, registerYtPlayer, markYtReady, syncYtPlaying,
     }}>
       {children}
     </AudioCtx.Provider>

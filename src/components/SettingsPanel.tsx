@@ -2,6 +2,7 @@ import { useApp } from '../contexts/AppContext';
 import { clearAllData, getPreferences } from '../utils/storage';
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import SyncSettings from './SyncSettings';
 
 export default function SettingsPanel() {
   const { state, dispatch } = useApp();
@@ -40,7 +41,10 @@ export default function SettingsPanel() {
   );
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-6 animate-fade-in">
+    <div className="max-w-lg mx-auto px-4 py-6 animate-fade-in space-y-6">
+      {/* Sync / Auth */}
+      <SyncSettings />
+
       <div className="glass rounded-2xl divide-y divide-white/[0.04]">
         <div className="px-5">
           <SettingRow label="Display name" desc={preferences.displayName || 'Not set'}>

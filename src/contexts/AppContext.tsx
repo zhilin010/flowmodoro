@@ -1,6 +1,6 @@
 import { createContext, useContext, useReducer, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { getPreferences, savePreferences, saveSession, getTodaySessions, type UserPreferences, type FocusSession } from '../utils/storage';
-import { calculateBreak, generateId, todayString } from '../utils/timer';
+import { calculateBreak, generateId, todayString, msUntilMidnightEST } from '../utils/timer';
 
 export type TimerState = 'idle' | 'focusing' | 'paused' | 'session-end' | 'break';
 export type View = 'focus' | 'analytics' | 'settings' | 'audio';
@@ -8,8 +8,8 @@ export type View = 'focus' | 'analytics' | 'settings' | 'audio';
 interface AppState {
   view: View;
   timerState: TimerState;
-  elapsed: number; // seconds elapsed in current focus
-  pauseElapsed: number; // accumulate pause time
+  elapsed: number;
+  pauseElapsed: number;
   breakRemaining: number;
   breakTotal: number;
   lastSessionDuration: number;
@@ -20,6 +20,7 @@ interface AppState {
   showOnboarding: boolean;
   showSessionSummary: boolean;
   showAudioPanel: boolean;
+  lastSavedSession: FocusSession | null;
 }
 
 type Action =
@@ -58,6 +59,7 @@ const initialState: AppState = {
   showOnboarding: !initialPrefs.onboardingComplete,
   showSessionSummary: false,
   showAudioPanel: false,
+  lastSavedSession: null,
 };
 
 function reducer(state: AppState, action: Action): AppState {
@@ -135,6 +137,7 @@ function reducer(state: AppState, action: Action): AppState {
         todaySessions: getTodaySessions(),
         showSessionSummary: false,
         timerState: action.breakTaken ? 'break' : 'idle',
+        lastSavedSession: session,
       };
     }
 
@@ -224,6 +227,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       document.title = 'Flowmodoro';
     }
   }, [state.timerState, state.elapsed, state.breakRemaining]);
+
+  // Reset daily progress at midnight EST
+  useEffect(() => {
+    const scheduleMidnightReset = () => {
+      const ms = msUntilMidnightEST();
+      return window.setTimeout(() => {
+        dispatch({ type: 'REFRESH_TODAY' });
+        // Schedule the next one
+        midnightTimer = scheduleMidnightReset();
+      }, ms);
+    };
+    let midnightTimer = scheduleMidnightReset();
+    return () => clearTimeout(midnightTimer);
+  }, []);
 
   return (
     <AppContext.Provider value={{ state, dispatch }}>

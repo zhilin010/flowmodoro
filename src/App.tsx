@@ -1,5 +1,7 @@
+import { useCallback } from 'react';
 import { AppProvider, useApp } from './contexts/AppContext';
 import { AudioProvider } from './contexts/AudioContext';
+import { SyncProvider } from './contexts/SyncContext';
 import Background from './components/Background';
 import Onboarding from './components/Onboarding';
 import FocusTimer from './components/FocusTimer';
@@ -10,17 +12,36 @@ import SettingsPanel from './components/SettingsPanel';
 import MiniPlayer from './components/MiniPlayer';
 import PersistentYouTube from './components/PersistentYouTube';
 import Navigation from './components/Navigation';
+import SyncEffect from './components/SyncEffect';
+import { useSync } from './contexts/SyncContext';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Cloud, Loader2 } from 'lucide-react';
 
-function AppContent() {
+function SyncIndicator() {
+  const { user, syncStatus } = useSync();
+  if (!user) return null;
+
+  return (
+    <div className="flex items-center gap-1.5" title={`Sync: ${syncStatus}`}>
+      {syncStatus === 'syncing' ? (
+        <Loader2 size={11} className="text-violet-300/60 animate-spin" />
+      ) : syncStatus === 'synced' ? (
+        <Cloud size={11} className="text-emerald-400/60" />
+      ) : syncStatus === 'error' ? (
+        <Cloud size={11} className="text-red-400/60" />
+      ) : (
+        <Cloud size={11} className="text-[var(--color-text-tertiary)]" />
+      )}
+    </div>
+  );
+}
+
+function AppInner() {
   const { state } = useApp();
   useKeyboardShortcuts();
 
   return (
-    <AudioProvider
-      initialVolume={state.preferences.volume}
-    >
+    <AudioProvider initialVolume={state.preferences.volume}>
       <div className="relative min-h-dvh pb-24">
         <Background />
 
@@ -32,11 +53,14 @@ function AppContent() {
             </div>
             <h1 className="text-sm font-semibold tracking-tight text-[var(--color-text-secondary)]">Flowmodoro</h1>
           </div>
-          {state.preferences.displayName && (
-            <p className="text-xs text-[var(--color-text-tertiary)]">
-              Hi, {state.preferences.displayName}
-            </p>
-          )}
+          <div className="flex items-center gap-3">
+            <SyncIndicator />
+            {state.preferences.displayName && (
+              <p className="text-xs text-[var(--color-text-tertiary)]">
+                Hi, {state.preferences.displayName}
+              </p>
+            )}
+          </div>
         </header>
 
         {/* Main content */}
@@ -53,10 +77,24 @@ function AppContent() {
         <MiniPlayer />
         <Navigation />
 
-        {/* Persistent audio layer — always mounted at root */}
+        {/* Background layers */}
         <PersistentYouTube />
+        <SyncEffect />
       </div>
     </AudioProvider>
+  );
+}
+
+function AppContent() {
+  const { dispatch } = useApp();
+  const onSessionsChanged = useCallback(() => {
+    dispatch({ type: 'REFRESH_TODAY' });
+  }, [dispatch]);
+
+  return (
+    <SyncProvider onSessionsChanged={onSessionsChanged}>
+      <AppInner />
+    </SyncProvider>
   );
 }
 

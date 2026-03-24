@@ -3,6 +3,7 @@ import { getSessionsInRange, getTodaySessions, type FocusSession } from '../util
 import { formatDurationHuman } from '../utils/timer';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { Clock, Zap, TrendingUp, Coffee, Inbox } from 'lucide-react';
+import StreakHeatmap from './StreakHeatmap';
 
 type Range = '1' | '7' | '30';
 
@@ -19,7 +20,7 @@ function buildDailyChart(sessions: FocusSession[], days: number): { label: strin
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(now);
     d.setDate(d.getDate() - i);
-    const key = d.toISOString().split('T')[0];
+    const key = d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
     map.set(key, 0);
   }
   for (const s of sessions) {
@@ -118,6 +119,9 @@ export default function Analytics() {
           </div>
         ))}
       </div>
+
+      {/* Streak heatmap */}
+      <StreakHeatmap />
 
       {/* Sessions count */}
       <div className="glass rounded-2xl p-4 flex items-center justify-between">

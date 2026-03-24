@@ -41,7 +41,25 @@ export function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** Get today's date string */
+/** Get today's date string in EST (America/New_York) */
 export function todayString(): string {
-  return new Date().toISOString().split('T')[0];
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+}
+
+/** Get a date string in EST for a given timestamp */
+export function dateStringEST(timestamp: number): string {
+  return new Date(timestamp).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+}
+
+/** Get milliseconds until next midnight EST */
+export function msUntilMidnightEST(): number {
+  const now = new Date();
+  // Build a string for "right now in EST", then figure out next midnight
+  const estNow = new Date(now.toLocaleString('en-US', { timeZone: 'America/New_York' }));
+  const midnight = new Date(estNow);
+  midnight.setDate(midnight.getDate() + 1);
+  midnight.setHours(0, 0, 0, 0);
+  // Difference between actual midnight EST and now
+  const diff = midnight.getTime() - estNow.getTime();
+  return Math.max(diff, 1000); // at least 1s
 }

@@ -76,7 +76,7 @@ export function clearAllData(): void {
 }
 
 export function getTodaySessions(): FocusSession[] {
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
   return getSessions().filter(s => s.date === today);
 }
 
